@@ -3,7 +3,7 @@
 # 동학년 반배정 협업 보드 — 프로젝트 규칙
 
 초등학교 같은 학년 담임들이 다음 학년도 반 배정 초안을 함께 만드는 웹앱.
-원본은 다른 수업에서 다른 선생님이 공유해 주신 Google Apps Script용 반배정 보드(`../reference/`, 저장소에 넣지 않음)이며, 이를 참고해 Next.js + Supabase로 새로 만든다. 문서에 원본을 언급할 때는 공유받은 자료라고 밝힌다.
+원본은 다른 수업에서 다른 선생님이 공유해 주신 Google Apps Script용 반배정 보드이며, 그중 `../reference/Index.html`만 참고한다(같은 폴더의 `Code.js`와 제작 가이드는 쓰지 않음, 저장소에 넣지 않음). 이를 참고해 Next.js + Supabase로 새로 만든다. 문서에 원본을 언급할 때는 공유받은 자료라고 밝힌다.
 
 ## 기술 스택
 - Next.js 16 (App Router, TypeScript) — **middleware가 아니라 `proxy.ts`**, route handler의 `params`는 `Promise`라 `await` 필요
