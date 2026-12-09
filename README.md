@@ -1,4 +1,66 @@
-# 동학년 반배정 협업 보드
+# 반 배정 도우미
 
-같은 학년 담임 선생님들이 다음 학년도 반 배정 초안을 함께 만드는 웹앱입니다.
-(작업 중 — 실행 방법과 배포 주소는 완성 후 정리합니다.)
+진급할 때 같은 학년 담임 선생님들이 **다음 학년도 반 배정 초안을 함께 만드는** 웹앱입니다.
+
+- **배포 주소**: (배포 후 기입)
+- **해결하려는 문제**: 반 배정은 엑셀 파일을 돌려 가며 고칩니다. 그래서 "누구와 누구는 떼어 놓기", "이 둘은 같은 반", "성비·지도난이도 균형"을 한눈에 보기 어렵고, 동시에 고치면 서로 덮어씁니다.
+- **사용자**: 같은 학년 담임 교사(학년 공통 PIN으로 입장)
+
+## 핵심 기능
+1. **반 고정**: 특정 학생을 특정 반에 고정합니다(📌). 자동 배정을 돌려도 고정 학생과 그 합반 친구는 그 반에 남습니다.
+2. **자동 초안 배정**: 성비, 지도난이도 합계, 분리 조건(같은 반 금지), 합반 조건(같은 반 희망)을 고려해 반을 나눕니다. 실행 직전 상태는 자동으로 백업됩니다.
+3. **실시간 협업 보드**: 드래그 또는 다중 선택으로 학생을 옮기면 DB에 저장됩니다. 다른 선생님 화면에도 3초 안에 반영됩니다. 동시에 고쳐 충돌하면 409로 알려 주고 최신 상태를 불러옵니다.
+4. 그 밖에 충돌 경고(분리 위반, 합반 분리), 엑셀 명단 붙여넣기, CSV 내보내기, 스냅샷 백업/복원, 되돌리기, 글자 크기 조절
+
+## 기술 구성
+| 구분 | 사용 기술 |
+|---|---|
+| 프런트엔드 | Next.js 16 (App Router, React 19, TypeScript), Tailwind CSS 4 |
+| 백엔드 | Next.js Route Handlers(`app/api/**`), zod 입력 검증, HMAC 서명 세션 쿠키, `proxy.ts` 1차 차단 |
+| DB | Supabase Postgres (`supabase/schema.sql`), RLS 활성화 + 정책 없음 → 서버(service role)만 접근 |
+| 배포 | Vercel |
+
+### 화면
+- **잠금 화면**: 학년 공통 PIN 입력(서버가 검증하고, 화면 코드에는 PIN이 없음)
+- **미배정 탭**: 기존 반별로 접고 펼칠 수 있는 목록. 학생 선택과 조건 정리를 여기서 합니다.
+- **임시배정 탭**: 가~아반 보드. 반마다 인원, 성비, 지도합계, 기존반 분포가 보이고 드래그로 이동합니다.
+- **학생 상세 모달**: 기본 정보, 반 고정, 왼쪽 합반·오른쪽 분리 대상 선택
+- 명단 일괄 입력 모달, 백업/복원 모달
+
+### API
+| 메서드·경로 | 하는 일 |
+|---|---|
+| `POST /api/auth` · `DELETE /api/auth` | PIN 확인 후 세션 쿠키 발급 / 로그아웃 |
+| `GET /api/board?since=버전` | 보드 전체 조회(바뀐 게 없으면 `unchanged`) |
+| `PUT /api/board` | 보드 전체 저장(트랜잭션, 버전 충돌 시 409) |
+| `GET·POST /api/students`, `GET·PATCH·DELETE /api/students/[id]` | 학생 조회·추가·수정·삭제 |
+| `GET·POST /api/snapshots`, `DELETE /api/snapshots/[id]`, `POST /api/snapshots/[id]/restore` | 백업 목록·생성·삭제·복원 |
+
+### DB 테이블
+- `boards`(id, name, class_count, version, updated_at)
+- `students`(id, board_id→boards, name, cur_class, assigned_class, gender, level, care, note, together_group, pinned)
+- `separations`(board_id, a_id→students, b_id→students): 분리 관계를 a<b로 한 번만 저장해 양방향으로 씁니다.
+- `snapshots`(id, board_id→boards, name, is_auto, class_count, data jsonb, created_at)
+
+## 실행 방법
+1. Supabase 프로젝트를 만들고, SQL Editor에서 `supabase/schema.sql` 전체를 실행합니다.
+2. `.env.example`을 `.env.local`로 복사하고 값을 채웁니다.
+   - `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`: Supabase > Project Settings > API
+   - `ACCESS_PIN`: 학년 공통 PIN(숫자 4~12자리, 6자리 이상 권장)
+   - `SESSION_SECRET`: 32자 이상 임의 문자열(예: `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"`)
+3. 실행합니다.
+   ```bash
+   npm install
+   npm run dev   # http://localhost:3000
+   ```
+4. Vercel에 배포할 때는 GitHub 저장소를 Import하고, 위 4개 값을 **Environment Variables**에 넣습니다.
+
+## 보안
+- 키와 PIN은 서버 환경변수로만 읽습니다(`NEXT_PUBLIC_` 없음). `.env*`는 git에서 제외합니다.
+- 모든 API는 서명된 httpOnly·SameSite=Strict 쿠키를 확인합니다. PIN을 바꾸면 기존 세션은 모두 무효가 됩니다.
+- 모든 테이블은 RLS를 켜고 anon/authenticated 권한을 회수했습니다.
+- PIN을 10분에 10번 틀리면 잠깁니다. 이 제한은 서버리스 인스턴스 메모리에 저장되어 완벽하지 않습니다. 공유 저장소(KV)를 쓰는 것이 다음 과제입니다.
+- 테스트 데이터는 가명(학생01…)만 사용합니다.
+
+## AI 활용
+CLAUDE.md, 스킬, 서브에이전트, 훅을 사용했습니다. 자세한 내용은 [docs/AI_LOG.md](docs/AI_LOG.md)에 있습니다.
