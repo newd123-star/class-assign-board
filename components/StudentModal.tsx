@@ -22,8 +22,8 @@ export default function StudentModal({ student, students, classCount, biSeparate
   onDelete: (s: Student) => void;
 }) {
   const [form, setForm] = useState<StudentForm>(() => student
-    ? { name: student.name, curClass: student.curClass, gender: student.gender, level: student.level, care: student.care, note: student.note, assignedClass: student.assignedClass }
-    : { name: '', curClass: '1반', gender: '남', level: '중', care: 0, note: '', assignedClass: null });
+    ? { name: student.name, curClass: student.curClass, gender: student.gender, level: student.level, care: student.care, note: student.note, assignedClass: student.assignedClass, pinned: student.pinned }
+    : { name: '', curClass: '1반', gender: '남', level: '중', care: 0, note: '', assignedClass: null, pinned: false });
   const [together, setTogether] = useState<Set<string>>(() => new Set(
     student?.togetherGroup ? students.filter(o => o.id !== student.id && o.togetherGroup === student.togetherGroup).map(o => o.id) : [],
   ));
@@ -129,10 +129,17 @@ export default function StudentModal({ student, students, classCount, biSeparate
           <div><label className={label}>현재반 (예: 1반)</label><input maxLength={20} value={form.curClass} onChange={e => set('curClass', e.target.value)} className={inputCls} /></div>
           <div>
             <label className={label}>임시 배정반</label>
-            <select value={form.assignedClass ?? ''} onChange={e => set('assignedClass', e.target.value ? Number(e.target.value) : null)} className={inputCls}>
+            <select value={form.assignedClass ?? ''} onChange={e => {
+              const v = e.target.value ? Number(e.target.value) : null;
+              setForm(f => ({ ...f, assignedClass: v, pinned: v === null ? false : f.pinned }));
+            }} className={inputCls}>
               <option value="">미배정</option>
               {Array.from({ length: classCount }, (_, i) => <option key={i} value={i + 1}>{tempClassLabel(i + 1)}</option>)}
             </select>
+            <label className={`mt-1.5 flex items-center gap-1.5 text-xs font-bold ${form.assignedClass === null ? 'text-slate-400' : 'text-slate-700 cursor-pointer'}`}>
+              <input type="checkbox" disabled={form.assignedClass === null} checked={form.pinned} onChange={e => set('pinned', e.target.checked)} className="accent-slate-800" />
+              📌 이 반에 고정 (자동 배정해도 옮기지 않음)
+            </label>
           </div>
           <div>
             <label className={label}>성별</label>

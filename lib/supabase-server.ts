@@ -27,6 +27,7 @@ export interface StudentRow {
   care: number;
   note: string;
   together_group: string;
+  pinned: boolean;
 }
 
 export function toRow(s: Omit<Student, 'separates'>): StudentRow {
@@ -40,6 +41,7 @@ export function toRow(s: Omit<Student, 'separates'>): StudentRow {
     care: s.care,
     note: s.note,
     together_group: s.togetherGroup,
+    pinned: s.pinned && s.assignedClass !== null,
   };
 }
 
@@ -54,6 +56,7 @@ export function fromRow(r: StudentRow, separates: string[] = []): Student {
     care: r.care,
     note: r.note,
     togetherGroup: r.together_group,
+    pinned: !!r.pinned,
     separates,
   };
 }

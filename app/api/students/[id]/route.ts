@@ -1,7 +1,7 @@
 import { NextRequest } from 'next/server';
 import { ok, fail, parseJson, dbError } from '@/lib/api';
 import { requireSession } from '@/lib/session';
-import { StudentPatchSchema, UuidSchema } from '@/lib/validation';
+import { StudentPatchSchema, UuidSchema, pinRule } from '@/lib/validation';
 import { getSupabase, BOARD_ID, fromRow, bumpVersion, type StudentRow } from '@/lib/supabase-server';
 
 type Ctx = { params: Promise<{ id: string }> };
@@ -22,7 +22,7 @@ export async function GET(_req: NextRequest, ctx: Ctx) {
   const { data, error } = await sb.from('students').select('*').eq('board_id', BOARD_ID).eq('id', id).maybeSingle();
   if (error) return dbError(error);
   if (!data) return fail('학생을 찾을 수 없습니다.', 404);
-  const seps = await sb.from('separations').select('a_id, b_id').or(`a_id.eq.${id},b_id.eq.${id}`);
+  const seps = await sb.from('separations').select('a_id, b_id').eq('board_id', BOARD_ID).or(`a_id.eq.${id},b_id.eq.${id}`);
   if (seps.error) return dbError(seps.error);
   const separates = (seps.data ?? []).map(p => (p.a_id === id ? p.b_id : p.a_id));
   return ok({ student: fromRow(data as StudentRow, separates) });
@@ -55,6 +55,13 @@ export async function PATCH(req: NextRequest, ctx: Ctx) {
   if (p.care !== undefined) patch.care = p.care;
   if (p.note !== undefined) patch.note = p.note;
   if (p.togetherGroup !== undefined) patch.together_group = p.togetherGroup;
+  if (p.pinned !== undefined) patch.pinned = p.pinned;
+  if (p.assignedClass === null) patch.pinned = false; // 미배정으로 옮기면 고정 해제
+  if (p.pinned && p.assignedClass === undefined) {
+    const cur = await sb.from('students').select('assigned_class').eq('board_id', BOARD_ID).eq('id', id).maybeSingle();
+    if (cur.error) return dbError(cur.error);
+    if (cur.data && cur.data.assigned_class === null) return fail('반 고정은 배정반을 먼저 정한 뒤 설정할 수 있습니다.', 400);
+  } else if (!pinRule(p)) return fail('반 고정은 배정반을 먼저 정한 뒤 설정할 수 있습니다.', 400);
   if (Object.keys(patch).length === 0) return fail('수정할 내용이 없습니다.', 400);
 
   const { data, error } = await sb.from('students').update(patch).eq('board_id', BOARD_ID).eq('id', id).select().maybeSingle();

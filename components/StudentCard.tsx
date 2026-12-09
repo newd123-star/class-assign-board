@@ -42,6 +42,7 @@ export default function StudentCard({ s, color, selected, conflicts, sepCount, h
           <span className="rounded px-1.5 py-0.5 text-[11px] font-extrabold" style={{ background: color.badgeBg, color: color.badgeText }}>{s.curClass || '미지정'}</span>
           {s.togetherGroup && <span className="rounded bg-emerald-100 border border-emerald-300 px-1.5 py-0.5 text-[11px] font-extrabold text-emerald-800">🔗{s.togetherGroup}</span>}
           {sepCount > 0 && <span className="rounded bg-rose-100 border border-rose-300 px-1.5 py-0.5 text-[11px] font-extrabold text-rose-800">분리{sepCount}</span>}
+          {s.pinned && <span title="반 고정: 자동 배정 때 이 반에 그대로 둡니다" className="rounded bg-slate-800 px-1.5 py-0.5 text-[11px] font-extrabold text-white">📌고정</span>}
           {s.care === 2 && <span title="집중 지도" className="text-xs">⭐</span>}
         </div>
       </div>

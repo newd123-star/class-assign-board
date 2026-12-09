@@ -14,7 +14,8 @@ function secret(): string {
 }
 
 function sign(payload: string): string {
-  return createHmac('sha256', secret()).update(payload).digest('base64url');
+  // PIN 도 서명 재료에 넣어, PIN 을 바꾸면 기존 쿠키가 모두 무효가 되게 한다
+  return createHmac('sha256', secret()).update(`${payload}:${process.env.ACCESS_PIN ?? ''}`).digest('base64url');
 }
 
 function safeEqual(a: string, b: string): boolean {

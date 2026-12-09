@@ -28,7 +28,7 @@ export default function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     <div className="fixed inset-0 flex items-center justify-center bg-[#1E293B] p-4">
       <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-[#F8FAFC] p-8 shadow-2xl border border-slate-300 text-center">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#263241] text-2xl shadow">🔒</div>
-        <h1 className="text-2xl font-extrabold text-slate-800">동학년 반배정 협업 보드</h1>
+        <h1 className="text-2xl font-extrabold text-slate-800">반 배정 도우미</h1>
         <p className="mt-2 text-sm text-slate-600">학생 개인정보 보호를 위해 학년 공통 PIN을 입력하세요.</p>
         <label htmlFor="pin" className="sr-only">PIN</label>
         <input

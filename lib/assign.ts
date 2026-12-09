@@ -108,7 +108,8 @@ export function expandWithTogether(students: Student[], ids: string[], enabled: 
 
 export function moveStudents(students: Student[], ids: string[], target: number | null): Student[] {
   const set = new Set(ids);
-  return students.map(s => (set.has(s.id) ? { ...s, assignedClass: target } : s));
+  // 미배정으로 돌리면 반 고정도 풀린다
+  return students.map(s => (set.has(s.id) ? { ...s, assignedClass: target, pinned: target === null ? false : s.pinned } : s));
 }
 
 /** 구성원이 1명뿐인 합반 그룹은 해제 */
@@ -121,7 +122,7 @@ export function normalizeTogetherGroups(students: Student[]): Student[] {
 // ==================== 학생 저장(상세 모달) ====================
 export interface StudentForm {
   name: string; curClass: string; gender: Student['gender']; level: Student['level'];
-  care: number; note: string; assignedClass: number | null;
+  care: number; note: string; assignedClass: number | null; pinned: boolean;
 }
 
 export function applyStudentEdit(
@@ -142,6 +143,7 @@ export function applyStudentEdit(
     target = list.find(s => s.id === editingId)!;
     Object.assign(target, form);
   }
+  if (target.assignedClass === null) target.pinned = false;
 
   // 양방향 분리 동기화
   target.separates = Array.from(separateIds);
@@ -169,7 +171,7 @@ export function applyStudentEdit(
       if (o.id === target.id) return;
       if (togetherIds.has(o.id)) {
         o.togetherGroup = code;
-        if (moveTogether && form.assignedClass !== null) o.assignedClass = form.assignedClass;
+        if (moveTogether && form.assignedClass !== null && !o.pinned) o.assignedClass = form.assignedClass;
       } else if (prev && o.togetherGroup === prev) {
         o.togetherGroup = '';
       }
@@ -180,6 +182,8 @@ export function applyStudentEdit(
 }
 
 // ==================== 자동 초안 배정 ====================
+/** 반 고정(pinned) 학생은 지금 반에 그대로 두고, 나머지를 성비·난이도·분리 조건을 보며 채운다.
+ *  고정 학생이 속한 합반 그룹은 그룹 전체가 고정 학생의 반으로 간다. */
 export function autoAssign(students: Student[], k: number): Student[] {
   const { biSeparates } = analyzeConflicts(students);
   const visited = new Set<string>();
@@ -196,7 +200,19 @@ export function autoAssign(students: Student[], k: number): Student[] {
 
   const buckets = Array.from({ length: k }, (_, i) => ({ cls: i + 1, members: [] as Student[] }));
   const result = new Map<string, number>();
+  const fixedClassOf = (u: Student[]) => u.find(s => s.pinned && s.assignedClass !== null && s.assignedClass <= k)?.assignedClass ?? null;
+
+  // 1단계: 고정 학생(과 그 합반 그룹)을 먼저 자기 반에 넣는다
+  const free: Student[][] = [];
   units.forEach(unit => {
+    const fixed = fixedClassOf(unit);
+    if (fixed === null) { free.push(unit); return; }
+    const b = buckets[fixed - 1];
+    unit.forEach(s => { result.set(s.id, b.cls); b.members.push(s); });
+  });
+
+  // 2단계: 나머지를 벌점이 가장 낮은 반에 배치
+  free.forEach(unit => {
     let best = buckets[0];
     let bestPenalty = Infinity;
     buckets.forEach(b => {
@@ -214,7 +230,7 @@ export function autoAssign(students: Student[], k: number): Student[] {
     });
     unit.forEach(s => { result.set(s.id, best.cls); best.members.push(s); });
   });
-  return students.map(s => ({ ...s, assignedClass: result.get(s.id) ?? null }));
+  return students.map(s => ({ ...s, assignedClass: result.get(s.id) ?? null, pinned: s.pinned && result.get(s.id) === s.assignedClass }));
 }
 
 // ==================== 명단 일괄 입력 ====================
@@ -250,6 +266,7 @@ export function parseBulkText(raw: string, classCount: number, newId: () => stri
       separates: [],
       note: (cols[7] || '').slice(0, 200),
       assignedClass,
+      pinned: false,
     };
     sepNames.set(s.id, (cols[6] || '').split(',').map(x => x.trim()).filter(Boolean));
     parsed.push(s);
@@ -271,15 +288,15 @@ export function toCsv(students: Student[]): string {
     const cb = b.assignedClass ?? 999;
     return ca !== cb ? ca - cb : byCurClassThenName(a, b);
   });
-  const rows: (string | number)[][] = [['배정반', '현재반', '이름', '성별', '학습수준', '지도난이도', '합반그룹', '분리대상', '비고']];
+  const rows: (string | number)[][] = [['배정반', '현재반', '이름', '성별', '학습수준', '지도난이도', '합반그룹', '분리대상', '비고', '반고정']];
   sorted.forEach(s => rows.push([
     tempClassLabel(s.assignedClass), s.curClass, s.name, s.gender, s.level, s.care, s.togetherGroup,
-    Array.from(biSeparates.get(s.id) ?? []).map(id => byId.get(id) ?? '').join(', '), s.note,
+    Array.from(biSeparates.get(s.id) ?? []).map(id => byId.get(id) ?? '').join(', '), s.note, s.pinned ? '고정' : '',
   ]));
   // 엑셀 수식 주입 방지: = + - @ 로 시작하는 값 앞에 ' 를 붙인다
   const cell = (v: string | number) => {
     let t = String(v ?? '');
-    if (/^[=+\-@]/.test(t)) t = "'" + t;
+    if (/^[=+\-@\t\r]/.test(t)) t = "'" + t;
     return `"${t.replace(/"/g, '""')}"`;
   };
   return '﻿' + rows.map(r => r.map(cell).join(',')).join('\n');

@@ -1,11 +1,8 @@
 import { NextRequest } from 'next/server';
-import { z } from 'zod';
 import { ok, fail, dbError } from '@/lib/api';
 import { requireSession } from '@/lib/session';
-import { UuidSchema, StudentSchema, MAX_STUDENTS } from '@/lib/validation';
+import { UuidSchema, RestoreSchema } from '@/lib/validation';
 import { getSupabase, BOARD_ID, loadBoard, saveBoard } from '@/lib/supabase-server';
-
-const SnapshotData = z.object({ students: z.array(StudentSchema).max(MAX_STUDENTS) });
 
 /** 백업으로 복원. 복원 직전 현재 상태를 자동 백업한다. */
 export async function POST(_req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -19,7 +16,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   if (snap.error) return dbError(snap.error);
   if (!snap.data) return fail('백업을 찾을 수 없습니다.', 404);
 
-  const parsed = SnapshotData.safeParse(snap.data.data);
+  const parsed = RestoreSchema.safeParse({ ...(snap.data.data as object), classCount: snap.data.class_count });
   if (!parsed.success) return fail('백업 데이터가 손상되어 복원할 수 없습니다.', 422);
 
   // 복원 직전 자동 백업
@@ -31,7 +28,7 @@ export async function POST(_req: NextRequest, { params }: { params: Promise<{ id
   });
   if (backup.error) return dbError(backup.error);
 
-  const { data, error } = await saveBoard(snap.data.class_count, parsed.data.students, null);
+  const { data, error } = await saveBoard(parsed.data.classCount, parsed.data.students, null);
   if (error) return dbError(error);
 
   const restored = await loadBoard();

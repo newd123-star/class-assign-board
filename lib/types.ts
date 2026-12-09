@@ -13,6 +13,7 @@ export interface Student {
   note: string;
   togetherGroup: string;      // 합반 그룹 코드(G1...), 빈 문자열이면 없음
   separates: string[];        // 분리 대상 학생 id 목록(양방향)
+  pinned: boolean;            // 반 고정: 자동 배정 때 지금 배정반에 그대로 둠
 }
 
 export interface BoardState {

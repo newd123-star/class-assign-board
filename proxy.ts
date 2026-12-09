@@ -11,5 +11,5 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   // /api/auth 는 로그인 자체라 제외
-  matcher: ['/api/((?!auth).*)'],
+  matcher: ['/api/((?!auth$|auth/).*)'],
 };

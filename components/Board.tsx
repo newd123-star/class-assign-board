@@ -99,6 +99,7 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
     busyRef.current = true;
     setSync({ text: '저장 중...', dot: 'bg-amber-400' });
     try {
+      if (versionRef.current == null) throw new Error('아직 보드를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
       const r = await boardApi.put(nextCount, next, versionRef.current);
       versionRef.current = r.version;
       setSync({ text: '저장 완료', dot: 'bg-emerald-400' });
@@ -199,7 +200,7 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
 
     // 관계 변경이 없으면 학생 1명 API, 있으면 보드 전체 저장(양방향 관계를 한 트랜잭션으로)
     if (!orig && together.size === 0 && separate.size === 0) {
-      return single(() => studentApi.create({ ...form, togetherGroup: '' }), `${form.name} 학생을 추가했습니다.`);
+      return single(() => studentApi.create({ ...form, pinned: form.pinned && form.assignedClass !== null, togetherGroup: '' }), `${form.name} 학생을 추가했습니다.`);
     }
     if (orig && relationsSame && !moveAffectsGroup) {
       return single(() => studentApi.update(orig.id, form), `${form.name} 학생 정보를 저장했습니다.`);
@@ -218,7 +219,8 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
 
   const runAutoAssign = async () => {
     if (!students.length) { toast.show('배정할 학생이 없습니다.', true); return; }
-    if (!confirm('성비·학습수준·지도난이도·분리·합반 조건에 맞춰 자동 초안 배정할까요?\n(실행 직전 현재 상태가 자동으로 백업됩니다.)')) return;
+    const pinnedCount = students.filter(s => s.pinned).length;
+    if (!confirm(`성비·학습수준·지도난이도·분리·합반 조건에 맞춰 자동 초안 배정할까요?${pinnedCount ? `\n📌 반 고정 학생 ${pinnedCount}명은 지금 반에 그대로 둡니다.` : ''}\n(실행 직전 현재 상태가 자동으로 백업됩니다.)`)) return;
     try { await snapshotApi.create('자동배정 직전 자동백업', true); }
     catch (e) { handleError(e, '자동 백업에 실패해 자동 배정을 중단했습니다.'); return; }
     await commit(autoAssign(students, classCount), classCount, '✨ 자동 초안 배정이 완료되었습니다.');
@@ -241,7 +243,7 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
   };
 
   const changeClassCount = (n: number) => {
-    const next = students.map(s => (s.assignedClass !== null && s.assignedClass > n ? { ...s, assignedClass: null } : s));
+    const next = students.map(s => (s.assignedClass !== null && s.assignedClass > n ? { ...s, assignedClass: null, pinned: false } : s));
     commit(next, n, `임시배정 반 수를 ${n}개 반으로 변경했습니다.`);
   };
 
@@ -286,7 +288,7 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
       <header className="sticky top-0 z-30 bg-[#263241] text-slate-100 shadow-md">
         <div className="mx-auto max-w-[1680px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <h1 className="text-xl font-extrabold tracking-tight">🏫 동학년 반배정 보드</h1>
+            <h1 className="text-xl font-extrabold tracking-tight">🏫 반 배정 도우미</h1>
             <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-700/90 px-2.5 py-1 text-xs font-medium text-slate-200 border border-slate-600">
               <span className={`h-2 w-2 rounded-full ${sync.dot}`} />{sync.text}
             </span>

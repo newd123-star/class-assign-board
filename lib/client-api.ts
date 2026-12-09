@@ -31,7 +31,7 @@ export const authApi = {
 
 export const boardApi = {
   get: (since?: number) => api<BoardState | { unchanged: true; version: number }>(`/api/board${since ? `?since=${since}` : ''}`),
-  put: (classCount: number, students: Student[], expectedVersion: number | null) =>
+  put: (classCount: number, students: Student[], expectedVersion: number) =>
     api<{ version: number }>('/api/board', { method: 'PUT', json: { classCount, students, expectedVersion } }),
 };
 

@@ -24,9 +24,12 @@ create table if not exists public.students (
   care           int  not null default 0 check (care between 0 and 2),
   note           text not null default '' check (char_length(note) <= 200),
   together_group text not null default '' check (char_length(together_group) <= 10),
+  pinned         boolean not null default false, -- 반 고정: 자동 배정 때 현재 배정반 유지
   created_at     timestamptz not null default now(),
   unique (board_id, name)
 );
+-- 이전 버전 스키마를 이미 실행한 경우를 위해
+alter table public.students add column if not exists pinned boolean not null default false;
 create index if not exists students_board_idx on public.students(board_id);
 
 -- 3) 분리 관계: 같은 반이 되면 안 되는 두 학생 (a < b 로 한 번만 저장 → 양방향)
@@ -56,13 +59,15 @@ alter table public.boards      enable row level security;
 alter table public.students    enable row level security;
 alter table public.separations enable row level security;
 alter table public.snapshots   enable row level security;
+-- 심층 방어: Supabase 기본 GRANT 도 회수
+revoke all on public.boards, public.students, public.separations, public.snapshots from anon, authenticated;
 
 -- 보드 전체 저장(트랜잭션): 학생·분리관계를 통째로 교체하고 버전을 올린다.
 -- p_expected_version 이 현재 버전과 다르면(다른 선생님이 먼저 저장) 예외 → API가 409로 응답
 create or replace function public.save_board(
   p_board_id uuid,
   p_class_count int,
-  p_students jsonb,          -- [{id,name,cur_class,assigned_class,gender,level,care,note,together_group}]
+  p_students jsonb,          -- [{id,name,cur_class,assigned_class,gender,level,care,note,together_group,pinned}]
   p_separations jsonb,       -- [{a_id,b_id}]
   p_expected_version bigint  -- null 이면 버전 확인 생략(복원 등)
 ) returns bigint
@@ -83,10 +88,11 @@ begin
 
   delete from students where board_id = p_board_id;  -- separations 는 cascade 로 함께 삭제
 
-  insert into students (id, board_id, name, cur_class, assigned_class, gender, level, care, note, together_group)
+  insert into students (id, board_id, name, cur_class, assigned_class, gender, level, care, note, together_group, pinned)
   select (s->>'id')::uuid, p_board_id, s->>'name', s->>'cur_class',
          nullif(s->>'assigned_class','')::int, s->>'gender', s->>'level',
-         (s->>'care')::int, coalesce(s->>'note',''), coalesce(s->>'together_group','')
+         (s->>'care')::int, coalesce(s->>'note',''), coalesce(s->>'together_group',''),
+         coalesce((s->>'pinned')::boolean, false) and nullif(s->>'assigned_class','') is not null
   from jsonb_array_elements(p_students) s;
 
   insert into separations (board_id, a_id, b_id)
