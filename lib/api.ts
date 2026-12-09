@@ -33,7 +33,10 @@ export async function parseJson<S extends z.ZodTypeAny>(
 /** Supabase 오류를 사용자용 메시지로 바꾼다. 원문은 서버 로그에만 남긴다. */
 export function dbError(error: { code?: string; message?: string }) {
   console.error('[db]', error.code, error.message);
-  if (error.code === '23505') return fail('같은 이름의 학생이 이미 있습니다.', 409);
+  if (error.code === 'PGRST116') return fail('학년 보드를 찾을 수 없습니다. 다시 입장해 주세요.', 404);
+  if (error.code === 'P0002' || error.message?.includes('board_not_found')) return fail('학년 보드를 찾을 수 없습니다. 다시 입장해 주세요.', 404);
+  if (error.code === '23505' && error.message?.includes('_pkey')) return fail('저장할 수 없는 학생 정보가 있습니다. 새로고침 후 다시 시도해 주세요.', 409);
+  if (error.code === '23505') return fail('같은 이름이 이미 있습니다.', 409);
   if (error.message?.includes('version_conflict'))
     return fail('다른 선생님이 먼저 저장했습니다. 최신 내용을 불러온 뒤 다시 시도해 주세요.', 409);
   if (error.code === '23514' || error.code === '22P02') return fail('입력값이 허용 범위를 벗어났습니다.', 400);

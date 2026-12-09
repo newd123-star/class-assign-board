@@ -65,5 +65,15 @@ export const SnapshotCreateSchema = z.object({
   name: z.string().trim().min(1).max(50).default('수동 백업'),
   isAuto: z.boolean().default(false),
 });
+// 학년(보드) 관리 — 관리자 전용
+// 학년 PIN 은 6자리 이상: 학년마다 비교하므로 짧으면 맞히기 쉬워진다
+const PinField = z.string().regex(/^\d{6,12}$/, '학년 PIN은 6~12자리 숫자로 정해 주세요.');
+const BoardName = z.string().trim().min(1, '학년 이름을 입력해 주세요.').max(20, '학년 이름은 20자 이하로 입력해 주세요.');
+export const BoardCreateSchema = z.object({ name: BoardName, pin: PinField }).strict();
+export const BoardPatchSchema = z.object({ name: BoardName, pin: PinField }).partial().strict()
+  .refine(b => b.name !== undefined || b.pin !== undefined, '수정할 내용이 없습니다.');
+// 학년 id: 기본 학년 id(00000000-…-0001)는 RFC 버전 자리가 0이라 zod v4 의 .uuid() 를 통과하지 못한다 → 형식만 보는 guid 사용
+export const BoardIdSchema = z.guid();
+export const EnterSchema = z.object({ boardId: BoardIdSchema.nullable() }).strict();
 export const PinSchema = z.object({ pin: z.string().regex(/^\d{4,12}$/, 'PIN 형식이 올바르지 않습니다.') });
 export const UuidSchema = z.string().uuid();

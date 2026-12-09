@@ -21,7 +21,8 @@
 - `SUPABASE_SERVICE_ROLE_KEY`, `ACCESS_PIN`, `SESSION_SECRET`은 서버 환경변수로만 읽는다. `NEXT_PUBLIC_` 접두사 금지.
 - 키·비밀번호를 코드, 주석, README, 커밋에 쓰지 않는다. `.env.local`은 git에 올리지 않는다(`.env.example`만 커밋).
 - 모든 테이블은 RLS를 켜고 anon 정책을 만들지 않는다 → 브라우저에서 DB 직접 접근 불가, 서버(service role)만 접근.
-- 모든 API는 `requireSession()`으로 PIN 세션 쿠키를 확인한다(`proxy.ts`는 1차 차단일 뿐).
+- 모든 API는 `requireBoard()`(학년 보드 API) 또는 `requireAdmin()`(학년 관리 API)으로 세션 쿠키를 확인한다(`proxy.ts`는 1차 차단일 뿐).
+- 학년(보드)별 격리: 세션 쿠키에 들어 있는 `boardId`로만 조회·수정하고, 모든 쿼리에 `.eq('board_id', boardId)`를 붙인다. 관리자 PIN=`ACCESS_PIN`, 학년 PIN=`boards.pin_hash`(scrypt 해시, 원래 PIN은 저장 안 함).
 - 학생 테스트 데이터는 가명만 사용한다(실명·전화번호 금지).
 
 ## 코드 스타일

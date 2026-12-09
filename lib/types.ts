@@ -17,9 +17,19 @@ export interface Student {
 }
 
 export interface BoardState {
+  boardName?: string;         // 학년 이름 (예: '3학년')
   version: number;
   classCount: number;
   students: Student[];
+}
+
+export interface BoardSummary {
+  id: string;
+  name: string;
+  hasPin: boolean;
+  studentCount: number;
+  classCount: number;
+  updatedAt: string;
 }
 
 export interface SnapshotMeta {

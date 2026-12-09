@@ -12,6 +12,10 @@ create table if not exists public.boards (
   updated_at  timestamptz not null default now()
 );
 
+-- 1-1) 학년별 PIN (scrypt 해시만 저장, 원래 PIN은 저장하지 않음) / 학년 이름 중복 금지
+alter table public.boards add column if not exists pin_hash text;
+create unique index if not exists boards_name_key on public.boards(name);
+
 -- 2) 학생: 보드에 속함. assigned_class 가 null 이면 미배정
 create table if not exists public.students (
   id             uuid primary key default gen_random_uuid(),
@@ -119,7 +123,7 @@ grant execute on function public.save_board(uuid, int, jsonb, jsonb, bigint) to 
 -- 기본 보드 1개 (고정 id: 앱의 BOARD_ID 와 같아야 함)
 insert into public.boards (id, name, class_count)
 values ('00000000-0000-0000-0000-000000000001', '우리 학년 반배정', 4)
-on conflict (id) do nothing;
+on conflict do nothing;
 
 -- 학생 1명 추가/수정/삭제 뒤 보드 버전만 올리는 함수 (다른 선생님 화면이 변경을 감지하도록)
 create or replace function public.bump_board_version(p_board_id uuid)

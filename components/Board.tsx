@@ -17,7 +17,12 @@ type Snapshot = { students: Student[]; classCount: number };
 type Sync = { text: string; dot: string };
 const FONT_KEY = 'board_font_size';
 
-export default function Board({ onLogout }: { onLogout: () => void }) {
+export default function Board({ boardName, isAdmin, onLeave, onLogout }: {
+  boardName: string;
+  isAdmin: boolean;
+  onLeave: () => void;   // 관리자: 학년 목록으로 돌아가기
+  onLogout: () => void;
+}) {
   const [students, setStudents] = useState<Student[]>([]);
   const [classCount, setClassCount] = useState(4);
   const [loaded, setLoaded] = useState(false);
@@ -291,6 +296,8 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
         <div className="mx-auto max-w-[1680px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <h1 className="text-xl font-extrabold tracking-tight">🏫 반 배정 도우미</h1>
+            {boardName && <span className="rounded-lg bg-white/10 border border-slate-500 px-2.5 py-1 text-sm font-extrabold text-white">{boardName}</span>}
+            {isAdmin && <button onClick={onLeave} className="rounded-lg bg-amber-500/90 hover:bg-amber-400 px-2.5 py-1 text-xs font-extrabold text-slate-900">🏛 학년 목록</button>}
             <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-700/90 px-2.5 py-1 text-xs font-medium text-slate-200 border border-slate-600">
               <span className={`h-2 w-2 rounded-full ${sync.dot}`} />{sync.text}
             </span>

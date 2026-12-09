@@ -11,7 +11,7 @@ model: sonnet
 ## 점검 목록
 1. **비밀 노출**: 저장소 파일(특히 `app/`, `components/`, `lib/`, `README.md`, `supabase/`)에 키·PIN·JWT가 하드코딩됐는지. `NEXT_PUBLIC_` 변수에 비밀이 들어갔는지. `.gitignore`가 `.env*`를 막는지.
 2. **클라이언트 경계**: `"use client"` 파일이나 그것이 import하는 모듈이 `lib/supabase-server.ts`, `lib/session.ts`를 가져오는지(서버 전용 코드가 번들에 섞이면 안 됨).
-3. **인증**: `app/api/**/route.ts`의 모든 핸들러(GET/POST/PUT/PATCH/DELETE)가 `requireSession()`을 호출하는지. 예외는 `app/api/auth/route.ts`뿐. PIN 비교가 상수 시간 비교인지, 쿠키가 httpOnly·sameSite·secure(운영)인지.
+3. **인증·학년 격리**: `app/api/**/route.ts`의 모든 핸들러가 `requireBoard()`(학년 보드) 또는 `requireAdmin()`(`app/api/admin/**`)을 호출하는지. 예외는 `app/api/auth/route.ts`뿐. 학생·백업 쿼리마다 `board_id` 조건이 있어 학년 PIN 세션이 다른 학년 데이터에 닿을 수 없는지. 학년 PIN이 해시로만 저장되고 응답에 해시가 나가지 않는지. PIN 비교가 상수 시간 비교인지, 쿠키가 httpOnly·sameSite·secure(운영)인지.
 4. **입력 검증**: 요청 body/params를 zod로 검증한 뒤 DB에 넣는지. 문자열 길이 상한, 배열 개수 상한, uuid 형식 확인이 있는지.
 5. **오류 처리**: Supabase 오류 원문(테이블·컬럼 이름 등)을 그대로 클라이언트에 돌려주지 않는지. 형식이 `{ error }`인지.
 6. **DB 접근 제한**: `supabase/schema.sql`에서 모든 테이블에 `enable row level security`가 있고 anon/authenticated 허용 정책이 없는지. RPC 함수가 anon에 실행 권한을 주지 않는지.

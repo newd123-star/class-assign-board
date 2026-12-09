@@ -3,7 +3,8 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Student, BoardState } from './types';
 
 // 서버 전용 Supabase 클라이언트(service role). 브라우저 번들에 절대 포함되지 않는다('server-only').
-export const BOARD_ID = '00000000-0000-0000-0000-000000000001';
+// 처음 만들어지는 기본 학년 보드 (schema.sql 의 기본 행과 같음)
+export const DEFAULT_BOARD_ID = '00000000-0000-0000-0000-000000000001';
 
 let client: SupabaseClient | null = null;
 export function getSupabase(): SupabaseClient {
@@ -77,12 +78,12 @@ export function separationPairs(students: Student[]) {
   return pairs;
 }
 
-export async function loadBoard(): Promise<{ data?: BoardState; error?: { code?: string; message?: string } }> {
+export async function loadBoard(boardId: string): Promise<{ data?: BoardState; error?: { code?: string; message?: string } }> {
   const sb = getSupabase();
   const [board, students, seps] = await Promise.all([
-    sb.from('boards').select('class_count, version').eq('id', BOARD_ID).single(),
-    sb.from('students').select('*').eq('board_id', BOARD_ID).order('created_at'),
-    sb.from('separations').select('a_id, b_id').eq('board_id', BOARD_ID),
+    sb.from('boards').select('name, class_count, version').eq('id', boardId).single(),
+    sb.from('students').select('*').eq('board_id', boardId).order('created_at'),
+    sb.from('separations').select('a_id, b_id').eq('board_id', boardId),
   ]);
   const error = board.error || students.error || seps.error;
   if (error) return { error };
@@ -94,6 +95,7 @@ export async function loadBoard(): Promise<{ data?: BoardState; error?: { code?:
   }
   return {
     data: {
+      boardName: board.data.name,
       version: Number(board.data.version),
       classCount: board.data.class_count,
       students: (students.data as StudentRow[]).map(r => fromRow(r, map.get(r.id) ?? [])),
@@ -101,9 +103,9 @@ export async function loadBoard(): Promise<{ data?: BoardState; error?: { code?:
   };
 }
 
-export async function saveBoard(classCount: number, students: Student[], expectedVersion: number | null) {
+export async function saveBoard(boardId: string, classCount: number, students: Student[], expectedVersion: number | null) {
   return getSupabase().rpc('save_board', {
-    p_board_id: BOARD_ID,
+    p_board_id: boardId,
     p_class_count: classCount,
     p_students: students.map(toRow),
     p_separations: separationPairs(students),
@@ -111,8 +113,8 @@ export async function saveBoard(classCount: number, students: Student[], expecte
   });
 }
 
-export async function bumpVersion(): Promise<number | null> {
-  const { data, error } = await getSupabase().rpc('bump_board_version', { p_board_id: BOARD_ID });
+export async function bumpVersion(boardId: string): Promise<number | null> {
+  const { data, error } = await getSupabase().rpc('bump_board_version', { p_board_id: boardId });
   if (error) { console.error('[db] bump', error.message); return null; }
   return Number(data);
 }

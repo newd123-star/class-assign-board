@@ -29,7 +29,7 @@ export default function LockScreen({ onUnlock }: { onUnlock: () => void }) {
       <form onSubmit={submit} className="w-full max-w-md rounded-2xl bg-[#F8FAFC] p-8 shadow-2xl border border-slate-300 text-center">
         <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#263241] text-2xl shadow">🔒</div>
         <h1 className="text-2xl font-extrabold text-slate-800">반 배정 도우미</h1>
-        <p className="mt-2 text-sm text-slate-600">학생 개인정보 보호를 위해 학년 공통 PIN을 입력하세요.</p>
+        <p className="mt-2 text-sm text-slate-600">우리 학년 PIN을 입력하세요. (관리자는 관리자 PIN)</p>
         <label htmlFor="pin" className="sr-only">PIN</label>
         <input
           id="pin" type="password" inputMode="numeric" autoComplete="off" maxLength={12} autoFocus
@@ -40,7 +40,7 @@ export default function LockScreen({ onUnlock }: { onUnlock: () => void }) {
         <button disabled={busy} className="mt-5 w-full rounded-xl bg-[#263241] py-3.5 text-base font-bold text-white shadow hover:bg-slate-700 disabled:opacity-60 transition">
           {busy ? '확인 중...' : '잠금 해제하고 입장하기'}
         </button>
-        <p className="mt-4 text-xs text-slate-500">PIN은 학년 부장 선생님께 문의하세요. (서버에서 확인하며 화면 코드에는 들어 있지 않습니다)</p>
+        <p className="mt-4 text-xs text-slate-500">학년 PIN은 관리자(학년 부장 선생님)에게 문의하세요. PIN은 서버에서만 확인합니다.</p>
       </form>
     </div>
   );
