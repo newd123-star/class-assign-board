@@ -37,7 +37,9 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
   const [dragGroup, setDragGroup] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<number | 'tab' | null>(null);
   const [font, setFont] = useState(() => (typeof window !== 'undefined' && localStorage.getItem(FONT_KEY)) || 'font-md');
-  const toast = useToast();
+  // show 는 useCallback 으로 고정된 함수라 의존성에 넣어도 무한 루프가 생기지 않는다.
+  // (객체 전체를 의존성에 넣었다가 매 렌더마다 /api/board 를 다시 부르던 버그가 있었음)
+  const { show: showToast, node: toastNode } = useToast();
 
   const versionRef = useRef<number | null>(null);
   const busyRef = useRef(false);           // 저장 중엔 폴링 결과를 무시
@@ -51,10 +53,10 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
   }, []);
 
   const handleError = useCallback((e: unknown, fallback: string) => {
-    if (e instanceof ApiError && e.status === 401) { toast.show('세션이 만료되었습니다. PIN을 다시 입력해 주세요.', true); onLogout(); return; }
-    toast.show(e instanceof Error ? e.message : fallback, true);
+    if (e instanceof ApiError && e.status === 401) { showToast('세션이 만료되었습니다. PIN을 다시 입력해 주세요.', true); onLogout(); return; }
+    showToast(e instanceof Error ? e.message : fallback, true);
     setSync({ text: '저장 실패', dot: 'bg-rose-400' });
-  }, [onLogout, toast]);
+  }, [onLogout, showToast]);
 
   const reload = useCallback(async () => {
     try {
@@ -103,7 +105,7 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
       const r = await boardApi.put(nextCount, next, versionRef.current);
       versionRef.current = r.version;
       setSync({ text: '저장 완료', dot: 'bg-emerald-400' });
-      if (msg) toast.show(msg);
+      if (msg) showToast(msg);
     } catch (e) {
       handleError(e, '저장에 실패했습니다.');
       await reload();
@@ -119,7 +121,7 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
     setSync({ text: '저장 중...', dot: 'bg-amber-400' });
     try {
       await fn();
-      toast.show(msg);
+      showToast(msg);
       return true;
     } catch (e) {
       handleError(e, '저장에 실패했습니다.');
@@ -218,7 +220,7 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
   };
 
   const runAutoAssign = async () => {
-    if (!students.length) { toast.show('배정할 학생이 없습니다.', true); return; }
+    if (!students.length) { showToast('배정할 학생이 없습니다.', true); return; }
     const pinnedCount = students.filter(s => s.pinned).length;
     if (!confirm(`성비·학습수준·지도난이도·분리·합반 조건에 맞춰 자동 초안 배정할까요?${pinnedCount ? `\n📌 반 고정 학생 ${pinnedCount}명은 지금 반에 그대로 둡니다.` : ''}\n(실행 직전 현재 상태가 자동으로 백업됩니다.)`)) return;
     try { await snapshotApi.create('자동배정 직전 자동백업', true); }
@@ -282,10 +284,10 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
 
   return (
     <div className="min-h-screen flex flex-col pb-24">
-      {toast.node}
+      {toastNode}
 
       {/* 상단 헤더 */}
-      <header className="sticky top-0 z-30 bg-[#263241] text-slate-100 shadow-md">
+      <header className="md:sticky top-0 z-30 bg-[#263241] text-slate-100 shadow-md">
         <div className="mx-auto max-w-[1680px] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <h1 className="text-xl font-extrabold tracking-tight">🏫 반 배정 도우미</h1>
@@ -312,16 +314,16 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
                 <button key={cls} onClick={() => setFont(cls)} className={`px-2 py-1 rounded font-bold ${font === cls ? 'bg-white text-slate-900' : 'text-slate-300 hover:text-white'}`}>{label}</button>
               ))}
             </div>
-            <select aria-label="임시배정 반 수" value={classCount} onChange={e => changeClassCount(Number(e.target.value))}
+            <select aria-label="임시배정 반 수" disabled={!loaded} value={classCount} onChange={e => changeClassCount(Number(e.target.value))}
               className="rounded-lg bg-slate-700 border border-slate-500 px-2.5 py-1.5 text-sm font-bold text-white focus:outline-none">
               {[2, 3, 4, 5, 6, 7, 8].map(n => <option key={n} value={n}>{n}개 반 (가~{tempClassLabel(n).replace('반', '')})</option>)}
             </select>
-            <button onClick={runAutoAssign} className={`${btn} bg-indigo-600 hover:bg-indigo-500`}>✨ 자동 초안</button>
-            <button onClick={() => setBackupOpen(true)} className={`${btn} bg-amber-600 hover:bg-amber-500`}>💾 백업/복원</button>
+            <button onClick={runAutoAssign} disabled={!loaded} className={`${btn} bg-indigo-600 hover:bg-indigo-500`}>✨ 자동 초안</button>
+            <button onClick={() => setBackupOpen(true)} disabled={!loaded} className={`${btn} bg-amber-600 hover:bg-amber-500`}>💾 백업/복원</button>
             <button onClick={undo} disabled={!undoStack.length} className={`${btn} bg-slate-600 hover:bg-slate-500`}>↩️ 취소</button>
-            <button onClick={() => setBulkOpen(true)} className={`${btn} bg-emerald-600 hover:bg-emerald-500`}>📋 명단 일괄 입력</button>
-            <button onClick={() => setEditing('new')} className={`${btn} bg-sky-600 hover:bg-sky-500`}>+ 학생 추가</button>
-            <button onClick={exportCsv} className={`${btn} bg-slate-700 hover:bg-slate-600 border border-slate-500`}>📥 엑셀(CSV)</button>
+            <button onClick={() => setBulkOpen(true)} disabled={!loaded} className={`${btn} bg-emerald-600 hover:bg-emerald-500`}>📋 명단 일괄 입력</button>
+            <button onClick={() => setEditing('new')} disabled={!loaded} className={`${btn} bg-sky-600 hover:bg-sky-500`}>+ 학생 추가</button>
+            <button onClick={exportCsv} disabled={!loaded} className={`${btn} bg-slate-700 hover:bg-slate-600 border border-slate-500`}>📥 엑셀(CSV)</button>
             <button onClick={async () => { await authApi.logout().catch(() => {}); onLogout(); }} className="rounded-lg px-2.5 py-1.5 text-xs font-bold text-slate-300 hover:text-white">잠그기</button>
           </div>
         </div>
@@ -473,7 +475,7 @@ export default function Board({ onLogout }: { onLogout: () => void }) {
           onClose={() => setEditing(null)} onSave={saveStudent} onDelete={deleteStudent} />
       )}
       {bulkOpen && <BulkModal students={students} classCount={classCount} onClose={() => setBulkOpen(false)} onApply={applyBulk} />}
-      {backupOpen && <BackupModal onClose={() => setBackupOpen(false)} toast={toast.show} onRestored={b => { setUndoStack([]); applyBoard(b); }} />}
+      {backupOpen && <BackupModal onClose={() => setBackupOpen(false)} toast={showToast} onRestored={b => { setUndoStack([]); applyBoard(b); }} />}
     </div>
   );
 }

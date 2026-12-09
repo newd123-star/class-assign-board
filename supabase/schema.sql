@@ -61,6 +61,10 @@ alter table public.separations enable row level security;
 alter table public.snapshots   enable row level security;
 -- 심층 방어: Supabase 기본 GRANT 도 회수
 revoke all on public.boards, public.students, public.separations, public.snapshots from anon, authenticated;
+-- 서버(service_role)에는 명시적으로 권한을 준다.
+-- (최근 Supabase 프로젝트는 SQL로 만든 테이블에 자동 GRANT를 하지 않아, 이것이 없으면 서버도 permission denied)
+grant usage on schema public to service_role;
+grant select, insert, update, delete on public.boards, public.students, public.separations, public.snapshots to service_role;
 
 -- 보드 전체 저장(트랜잭션): 학생·분리관계를 통째로 교체하고 버전을 올린다.
 -- p_expected_version 이 현재 버전과 다르면(다른 선생님이 먼저 저장) 예외 → API가 409로 응답
