@@ -1,4 +1,6 @@
-// 반배정 순수 로직 (원본 Index.html의 함수를 옮기고, 학생 키를 이름 → id로 바꿈)
+// 반배정 순수 로직
+// 출처: 다른 수업에서 다른 선생님이 공유해 주신 Google Apps Script 반배정 보드(Index.html)의
+// 충돌 분석·자동 배정·명단 파싱 함수를 TypeScript로 옮기고, 학생 키를 이름 → id로 바꿈
 import type { Student } from './types';
 
 export const TEMP_CLASS_NAMES = ['가', '나', '다', '라', '마', '바', '사', '아'];

@@ -1,6 +1,6 @@
 # AI 활용 기록 (Claude Code)
 
-이 프로젝트는 Claude Code(Opus)와 함께 만들었습니다. 원본은 직접 쓰던 Google Apps Script용 단일 HTML(`Index.html`)이었고, 이것을 Next.js + Supabase + Vercel 구조로 옮기는 작업을 AI에게 맡기면서 사람이 방향을 정하고 결과를 검토했습니다.
+이 프로젝트는 Claude Code(Opus)와 함께 만들었습니다. 원본은 다른 수업에서 다른 선생님이 공유해 주신 Google Apps Script용 반배정 보드(`Index.html`·`Code.gs`, 제작 가이드 포함)였고(제가 만든 것이 아님), 이것을 Next.js + Supabase + Vercel 구조로 옮기는 작업을 AI에게 맡기면서 사람이 방향을 정하고 결과를 검토했습니다.
 
 ## 1. 선택한 AI 기능과 이유
 
